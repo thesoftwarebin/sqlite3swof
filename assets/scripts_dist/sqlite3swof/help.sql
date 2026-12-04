@@ -3,7 +3,7 @@
 .print "SQLITE3SWOF"
 .print "==========="
 .print ""
-.print "Aavailable commands:"
+.print "Available commands:"
 .print ""
 .print "-- run manually the startup script"
 .print ".read :ar:sqlite3swof/main.sql"
