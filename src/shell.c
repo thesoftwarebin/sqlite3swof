@@ -504,6 +504,7 @@ FILE *sqlite3_fopen_query(const char *zFilename, const char *zMode, sqlite3* db)
 			&pStmt,        /* OUT: Statement handle */
 			NULL           /* OUT: Pointer to unused portion of zSql */
 		) ;
+#if defined(SQLITE_HAVE_ZLIB) && !defined(SQLITE_OMIT_VIRTUALTABLE) && !defined(SQLITE_SHELL_FIDDLE)
 	} else if (strlen(zFilename)>4 && strncmp(":ar:", zFilename, 4)==0){
 		const char* fname = zFilename + 4;
 		const char* qry = "select sqlar_uncompress(data, sz) from sqlar where name=?";
@@ -517,6 +518,7 @@ FILE *sqlite3_fopen_query(const char *zFilename, const char *zMode, sqlite3* db)
 		) ;
 		IFSQLITEDEBUG(fprintf(stderr, "trace: prepare_result was %d, now binding fname=%s...\r\n", prepare_result, fname));
 		sqlite3_bind_text(pStmt, 1, fname, -1, SQLITE_TRANSIENT);
+#endif
 	} else {
 		IFSQLITEDEBUG(fprintf(stderr, "trace: sqlite3_fopen_query, zFilename=%s, not a query\r\n", zFilename));
 		return NULL;
@@ -590,13 +592,13 @@ enum SQLITE3SWOF_STARTUP_BEHAVIOR sqlite3swof_startup_behavior(sqlite3* db){
   if (has_sqlar == 1){
     const int has_main = sqlite3swof_query_question(
         db,
-        "select case when exists (select 1 from sqlar where name='main.sql') then 1 else 0 end", /* SQL statement, UTF-8 encoded */
+        "select case when exists (select 1 from sqlar where name='sqlite3swof/main.sql') then 1 else 0 end", /* SQL statement, UTF-8 encoded */
         -1 /*default_no_rows*/,
         -2 /*default_err*/
       );
     const int has_loop = sqlite3swof_query_question(
       db,
-      "select case when exists (select 1 from sqlar where name='loop.sql') then 1 else 0 end", /* SQL statement, UTF-8 encoded */
+      "select case when exists (select 1 from sqlar where name='sqlite3swof/loop.sql') then 1 else 0 end", /* SQL statement, UTF-8 encoded */
       -1 /*default_no_rows*/,
       -2 /*default_err*/
     );
@@ -29317,8 +29319,13 @@ static const char *(azHelp[]) = {
   "   --                        No more options. Subsequent args are prompts",
 #ifndef SQLITE_SHELL_FIDDLE
   ".quit                    Stop interpreting input stream, exit if primary.",
-  ".read FILE               Read input from FILE or command output",
+  ".read FILE               Read input from FILE or command output, or sqlar, or query",
   "    If FILE begins with \"|\", it is a command that generates the input.",
+#if defined(SQLITE_HAVE_ZLIB) && !defined(SQLITE_OMIT_VIRTUALTABLE)
+  "    If FILE begins with \":ar:\", input comes from sqlar table (see .archive)",
+#endif
+  "    If FILE begins with \":query:\", input comes from the (single-value, text) ",
+  "    query result",
 #endif
 #if SQLITE_SHELL_HAVE_RECOVER
   ".recover                 Recover as much data as possible from corrupt db.",
@@ -39865,14 +39872,15 @@ int SQLITE_CDECL main(int argc, char **argv){
       data.in = 0;
       open_db(&data, 0);
 
+#if defined(SQLITE_HAVE_ZLIB) && !defined(SQLITE_OMIT_VIRTUALTABLE) && !defined(SQLITE_SHELL_FIDDLE)
       enum SQLITE3SWOF_STARTUP_BEHAVIOR behavior = sqlite3swof_startup_behavior(data.db);
 			if (behavior == SQLITE3SWOF_STARTUP_BEHAVIOR_RUN_MAIN || behavior == SQLITE3SWOF_STARTUP_BEHAVIOR_RUN_MAIN_THEN_LOOP) {
-          rc = do_meta_command(".read \":ar:main.sql\"", &data);
+          rc = do_meta_command(".read \":ar:sqlite3swof/main.sql\"", &data);
       }
       if (behavior == SQLITE3SWOF_STARTUP_BEHAVIOR_RUN_LOOP || behavior == SQLITE3SWOF_STARTUP_BEHAVIOR_RUN_MAIN_THEN_LOOP){
-          rc = do_meta_command(".loop \":ar:loop.sql\"", &data);
+          rc = do_meta_command(".loop \":ar:sqlite3swof/loop.sql\"", &data);
       }
-
+#endif
       rc = process_input(&data, "<stdin>");
       if( zHistory ){
         shell_stifle_history(2000);
@@ -39883,15 +39891,17 @@ int SQLITE_CDECL main(int argc, char **argv){
       data.in = stdin;
       open_db(&data, 0);
 
+#if defined(SQLITE_HAVE_ZLIB) && !defined(SQLITE_OMIT_VIRTUALTABLE) && !defined(SQLITE_SHELL_FIDDLE)
       enum SQLITE3SWOF_STARTUP_BEHAVIOR behavior = sqlite3swof_startup_behavior(data.db);
 			if (behavior == SQLITE3SWOF_STARTUP_BEHAVIOR_RUN_MAIN || behavior == SQLITE3SWOF_STARTUP_BEHAVIOR_RUN_MAIN_THEN_LOOP) {
-          rc = do_meta_command(".read \":ar:main.sql\"", &data);
+          rc = do_meta_command(".read \":ar:sqlite3swof/main.sql\"", &data);
       }
       if (behavior == SQLITE3SWOF_STARTUP_BEHAVIOR_RUN_LOOP || behavior == SQLITE3SWOF_STARTUP_BEHAVIOR_RUN_MAIN_THEN_LOOP){
         do {
           rc = do_meta_command(".read \":ar:loop.sql\"", &data);
         } while (rc==0);
       }
+#endif
 
       rc = process_input(&data, "<stdin>");
     }

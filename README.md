@@ -10,8 +10,8 @@ What does it do at startup?
 ---------------------------
 
 - load an embedded database from the EXE resources
-- IF script `main.sql` is stored in database table `sqlar` THEN execute it once
-- IF script `loop.sql` is stored in database table `sqlar` THEN execute it in an infinite loop
+- IF script `sqlite3swof/main.sql` is stored in database table `sqlar` THEN execute it once
+- IF script `sqlite3swof/loop.sql` is stored in database table `sqlar` THEN execute it in an infinite loop
 
 
 
